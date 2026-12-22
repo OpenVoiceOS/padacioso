@@ -420,6 +420,16 @@ class IntentContainer:
             if w != "*" and "{" not in w and "}" not in w
         )
 
+    @staticmethod
+    def _template_rank(pattern: str) -> Tuple[bool, int]:
+        """Sort key of one intent's templates, most specific first.
+
+        A literal template goes before one with slots or wildcards, which
+        would consume the query greedily, and a long template before a short
+        one.
+        """
+        return "{" in pattern or "*" in pattern, -len(pattern)
+
     def add_intent(self, name: str, lines: List[str]):
         """
         Add an intent with examples.
@@ -457,10 +467,9 @@ class IntentContainer:
                         f"rest of the intent left unused, and each is sampled "
                         f"uniformly). Raise IntentContainer(max_expansions=...) "
                         f"if this intent needs to keep more.")
-        regexes = list(set(expanded))
-        # literal patterns (no entities, no wildcards) first so they can
-        # short-circuit before greedy entity patterns consume the query
-        regexes.sort(key=lambda r: (0 if "{" not in r and "*" not in r else 1, -len(r)))
+        # deduplicated in registration order, which the stable sort keeps
+        # between templates of one rank
+        regexes = sorted(dict.fromkeys(expanded), key=self._template_rank)
         self.intent_samples[name] = regexes
         self.intent_slots[name] = self._slot_names(regexes)
         for r in regexes:
@@ -693,9 +702,19 @@ class IntentContainer:
         return penalty
 
     def _match(self, query, intent_name, regexes, slot_context=None, typed=None):
+        """The match of the first rank of templates that fits *query*.
+
+        *regexes* are in rank order. Templates of one rank are equally
+        specific, so the highest confidence decides between them ("to {kind}"
+        beats "to {form}" when the value is a registered ``kind``), and then
+        the registration order.
+        """
         typed = typed or (query.split(), {})
+        best = rank = None
         query_has_upper = query != query.lower()
         for r in regexes:
+            if best is not None and (best["conf"] == 1.0 or self._template_rank(r) != rank):
+                break
             penalty = self._regex_penalty.get(r, 0.0)
             entities = None
 
@@ -715,7 +734,11 @@ class IntentContainer:
                 if slot_penalty is None:
                     continue
                 penalty += slot_penalty
-                return {"entities": entities or {}, "conf": round(max(0.0, 1.0 - penalty), 4), "name": intent_name, "_matched_regex": r}
+                conf = round(max(0.0, 1.0 - penalty), 4)
+                if best is None or conf > best["conf"]:
+                    best = {"entities": entities, "conf": conf, "name": intent_name, "_matched_regex": r}
+                    rank = self._template_rank(r)
+                continue
 
             if r not in self._uncased_matchers:
                 LOG.warning(f"{r} not initialized")
@@ -735,9 +758,12 @@ class IntentContainer:
                 if query_has_upper:
                     penalty += 0.05
                 penalty += slot_penalty
-                return {"entities": entities or {}, "conf": round(max(0.0, 1.0 - penalty), 4), "name": intent_name, "_matched_regex": r}
+                conf = round(max(0.0, 1.0 - penalty), 4)
+                if best is None or conf > best["conf"]:
+                    best = {"entities": entities, "conf": conf, "name": intent_name, "_matched_regex": r}
+                    rank = self._template_rank(r)
 
-        if self.fuzz:
+        if best is None and self.fuzz:
             query_words = query.split()
             query_word_set = frozenset(query_words)
             query_len = len(query_words)
@@ -757,6 +783,7 @@ class IntentContainer:
                                                        None, typed, 0.0) is not None:
                         entities["name"] = intent_name
                         return entities
+        return best
 
     def _fuzzy_score(self, query, s, penalty=0.25):
         entities = simplematch.match(s, query, case_sensitive=False)
@@ -885,9 +912,7 @@ class IntentContainer:
         match = dict(ties[0])
         match.pop("_matched_regex", None)
 
-        for entity in set(match["entities"].keys()):
-            entities = match["entities"].pop(entity)
-            match["entities"][entity.lower()] = entities
+        match["entities"] = {slot.lower(): value for slot, value in match["entities"].items()}
         LOG.debug(match)
         return match
 
