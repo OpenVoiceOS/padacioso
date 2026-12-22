@@ -710,12 +710,10 @@ class IntentContainer:
         the registration order.
         """
         typed = typed or (query.split(), {})
-        best = None
+        best = rank = None
         query_has_upper = query != query.lower()
         for r in regexes:
-            if best is not None and (
-                    best["conf"] == 1.0
-                    or self._template_rank(r) != self._template_rank(best["_matched_regex"])):
+            if best is not None and (best["conf"] == 1.0 or self._template_rank(r) != rank):
                 break
             penalty = self._regex_penalty.get(r, 0.0)
             entities = None
@@ -739,6 +737,7 @@ class IntentContainer:
                 conf = round(max(0.0, 1.0 - penalty), 4)
                 if best is None or conf > best["conf"]:
                     best = {"entities": entities, "conf": conf, "name": intent_name, "_matched_regex": r}
+                    rank = self._template_rank(r)
                 continue
 
             if r not in self._uncased_matchers:
@@ -762,6 +761,7 @@ class IntentContainer:
                 conf = round(max(0.0, 1.0 - penalty), 4)
                 if best is None or conf > best["conf"]:
                     best = {"entities": entities, "conf": conf, "name": intent_name, "_matched_regex": r}
+                    rank = self._template_rank(r)
 
         if best is None and self.fuzz:
             query_words = query.split()
