@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.5a1](https://github.com/OpenVoiceOS/padacioso/tree/2.5.5a1) (2026-12-22)
+
+[Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/2.5.4a1...2.5.5a1)
+
+**Merged pull requests:**
+
+- fix: equal templates of one intent resolve by confidence, not hash order [\#133](https://github.com/OpenVoiceOS/padacioso/pull/133) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [2.5.4a1](https://github.com/OpenVoiceOS/padacioso/tree/2.5.4a1) (2026-10-28)
 
 [Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/2.5.3a1...2.5.4a1)
@@ -381,17 +389,9 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/0.2.2...0.2.3a1)
 
-**Merged pull requests:**
-
-- move unittests to padacioso repo [\#25](https://github.com/OpenVoiceOS/padacioso/pull/25) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [0.2.2](https://github.com/OpenVoiceOS/padacioso/tree/0.2.2) (2024-10-14)
 
 [Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/0.2.2a2...0.2.2)
-
-**Merged pull requests:**
-
-- Release 0.2.2a2 [\#24](https://github.com/OpenVoiceOS/padacioso/pull/24) ([github-actions[bot]](https://github.com/apps/github-actions))
 
 ## [0.2.2a2](https://github.com/OpenVoiceOS/padacioso/tree/0.2.2a2) (2024-10-14)
 
