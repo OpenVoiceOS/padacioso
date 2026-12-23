@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from os.path import isfile
-from typing import Optional, Dict, Iterable, List, Union
+from typing import Optional, Dict, List, Set, Tuple, Union
 
 from ovos_bus_client.client import MessageBusClient
 from ovos_bus_client.message import Message
@@ -12,7 +12,7 @@ from ovos_plugin_manager.templates.pipeline import ConfidenceMatcherPipeline, In
 from ovos_spec_tools import (closest_lang, standardize_lang, SpecMessage,
                              gate_satisfied, expand, MalformedTemplate,
                              context_slot_candidates)
-from ovos_spec_tools.message import DEFAULT_SESSION_ID
+from ovos_spec_tools.session import DEFAULT_SESSION_ID, resolve_session_id
 from ovos_spec_tools import (REGISTERED_TYPES, MalformedTypedSlots,
                              declared_slot_types,
                              drop_unregistered_typed_slots,
@@ -96,10 +96,10 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
 
         self.registered_intents = []
         self.registered_entities = []
-        # OVOS-INTENT-4 §8.5 — disabled intents as
-        # (session_id, lang, internal_name). The container keeps the
-        # definition; ``calc_intent`` drops the disabled candidates.
-        self._disabled_intents = set()
+        # OVOS-INTENT-4 §8.5 — the internal names that are disabled, keyed by
+        # (session_id, lang). The container keeps the definition;
+        # ``calc_intent`` drops the disabled candidates.
+        self._disabled_intents: Dict[Tuple[str, str], Set[str]] = {}
         # OVOS-CONTEXT-1 §6/§6.1 — optional requires_context/excludes_context
         # gating declarations, keyed by internal intent name. Independent of
         # lang and of the enable/disable/detach match state: retained until the
@@ -320,7 +320,7 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
         """
         name = message.data.get('intent_name')
         self.__detach_intent(name)
-        self._reset_disabled(_dealias_intent_name(name), self.containers)
+        self._reset_disabled(_dealias_intent_name(name))
 
     def __detach_entity(self, name, lang):
         """ Remove an entity.
@@ -345,7 +345,7 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
         remove_list = [i for i in self.registered_intents if i.startswith(prefix)]
         for i in remove_list:
             self.__detach_intent(i)
-            self._reset_disabled(i, self.containers)
+            self._reset_disabled(i)
         for en in self.registered_entities:
             if en["name"].startswith(prefix):
                 self.__detach_entity(en["name"], en["lang"])
@@ -616,7 +616,7 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
         if name is None:
             return
         self.__detach_intent(name)
-        self._reset_disabled(name, self._intent_langs(message))
+        self._reset_disabled(name)
 
     def handle_deregister_entity(self, message: Message):
         """OVOS-INTENT-4 §8.3 — remove one entity (all langs if lang omitted)."""
@@ -638,7 +638,7 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
         for i in [i for i in self.registered_intents
                   if i == skill_id or i.startswith(prefix)]:
             self.__detach_intent(i)
-            self._reset_disabled(i, self.containers)
+            self._reset_disabled(i)
         for en in list(self.registered_entities):
             if en["name"] == skill_id or en["name"].startswith(prefix):
                 self.__detach_entity(en["name"], en["lang"])
@@ -652,10 +652,10 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
                                  SpecMessage.INTENT_DISABLE.value)
         if name is None:
             return
-        session_id = SessionManager.get(message).session_id
+        session_id = resolve_session_id(message.context.get("session") or {})
         for lang in self._intent_langs(message):
             if name in self.containers[lang].intent_samples:
-                self._disabled_intents.add((session_id, lang, name))
+                self._disabled_intents.setdefault((session_id, lang), set()).add(name)
 
     def handle_enable_intent(self, message: Message):
         """OVOS-INTENT-4 §8.5 — re-arm what a disable on this session suppressed."""
@@ -663,19 +663,20 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
                                  SpecMessage.INTENT_ENABLE.value)
         if name is None:
             return
-        session_id = SessionManager.get(message).session_id
+        session_id = resolve_session_id(message.context.get("session") or {})
         for lang in self._intent_langs(message):
-            self._disabled_intents.discard((session_id, lang, name))
+            self._disabled_intents.get((session_id, lang), set()).discard(name)
 
-    def _reset_disabled(self, name: str, langs: Iterable[str]):
-        """Forget every session's disable of an intent that is deregistered.
+    def _reset_disabled(self, name: str):
+        """Forget every session's disable of an intent that was removed.
 
         OVOS-INTENT-4 §8.5 — a re-registration keeps the disabled state unless
-        the producer deregisters first.
+        the producer deregisters first. A language that still holds the intent
+        keeps its state.
         """
-        self._disabled_intents.difference_update(
-            [d for d in self._disabled_intents.copy()
-             if d[1] in langs and d[2] == name])
+        for (_, lang), names in list(self._disabled_intents.items()):
+            if name not in self.containers[lang].intent_samples:
+                names.discard(name)
 
     def _disabled_for(self, session_id: str, lang: str) -> frozenset:
         """The intents that ``session_id`` must not match (OVOS-INTENT-4 §8.5).
@@ -683,9 +684,9 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
         A disable under the default session is device-wide, because every
         session inherits the default registrations (§11.2).
         """
-        return frozenset(
-            name for sid, disabled_lang, name in self._disabled_intents.copy()
-            if disabled_lang == lang and sid in (DEFAULT_SESSION_ID, session_id))
+        return frozenset().union(
+            *(self._disabled_intents.get((sid, lang), ())
+              for sid in (DEFAULT_SESSION_ID, session_id)))
 
     def calc_intent(self, utterances: List[str], lang: str = None,
                     message: Optional[Message] = None) -> Optional[PadaciosoIntent]:

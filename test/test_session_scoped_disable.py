@@ -82,8 +82,11 @@ def test_disable_in_the_default_session_is_device_wide(pipeline):
     assert matches(pipeline, "session-one")
 
 
-def test_disable_without_a_session_is_device_wide(pipeline):
-    pipeline.bus.emit(Message(SpecMessage.INTENT_DISABLE.value, TARGET))
+@pytest.mark.parametrize("context", [
+    {}, {"session": None}, {"session": {}}, {"session": {"session_id": None}},
+])
+def test_disable_without_a_session_id_is_device_wide(pipeline, context):
+    pipeline.bus.emit(Message(SpecMessage.INTENT_DISABLE.value, TARGET, context))
     assert not matches(pipeline, "default")
     assert not matches(pipeline, "session-one")
 
@@ -94,25 +97,49 @@ def test_enable_re_arms_the_session(pipeline):
     assert matches(pipeline, "session-one")
 
 
-@pytest.mark.parametrize("topic,data", [
-    (SpecMessage.INTENT_DEREGISTER.value, TARGET),
-    (SpecMessage.SKILL_DEREGISTER.value, {"skill_id": "music.skill"}),
-    ("detach_intent", {"intent_name": INTENT}),
-    ("detach_skill", {"skill_id": "music.skill"}),
-])
-def test_deregistration_resets_the_disable(pipeline, topic, data):
+def test_enable_in_the_default_session_leaves_the_named_session(pipeline):
     toggle(pipeline, SpecMessage.INTENT_DISABLE, "session-one")
-    pipeline.bus.emit(Message(topic, data))
+    toggle(pipeline, SpecMessage.INTENT_ENABLE, "default")
+    assert not matches(pipeline, "session-one")
+
+
+# The bus sends a deregistration on the OVOS-INTENT-4 topic and on the legacy
+# topic. A direct call tests one handler at a time.
+@pytest.mark.parametrize("session_id", ["session-one", "default"])
+@pytest.mark.parametrize("handler,data", [
+    ("handle_deregister_intent", TARGET),
+    ("handle_deregister_skill", {"skill_id": "music.skill"}),
+    ("handle_detach_intent", {"intent_name": INTENT}),
+    ("handle_detach_intent", {"intent_name": INTENT + ".intent"}),
+    ("handle_detach_skill", {"skill_id": "music.skill"}),
+])
+def test_deregistration_resets_the_disable(pipeline, handler, data, session_id):
+    toggle(pipeline, SpecMessage.INTENT_DISABLE, session_id)
+    getattr(pipeline, handler)(Message("deregister", data))
     register_template(pipeline.bus)
     assert matches(pipeline, "session-one")
 
 
-def test_disable_of_one_language_leaves_the_other_language(pipeline):
+def test_a_removal_that_removes_nothing_keeps_the_disable():
+    pipeline = PadaciosoPipeline(FakeBus(), {"fuzz": False})
+    target = {"skill_id": "music.skill", "intent_name": "play_music.intent"}
+    pipeline.handle_register_template(Message(
+        "register", {**target, "lang": "en-US", "samples": SAMPLES}))
+    pipeline.handle_disable_intent(Message("disable", target))
+    pipeline.handle_deregister_intent(Message("deregister", target))
+    assert pipeline.calc_intent("play jazz", "en-US") is None
+
+
+def test_disable_and_enable_act_on_one_language(pipeline):
     pipeline.containers["pt-PT"] = type(pipeline.containers["en-US"])(False)
     register_template(pipeline.bus, "pt-PT", ["toca {query}"])
     toggle(pipeline, SpecMessage.INTENT_DISABLE, "session-one", lang="en-US")
     assert not matches(pipeline, "session-one")
     assert matches(pipeline, "session-one", "toca jazz", "pt-PT")
+    toggle(pipeline, SpecMessage.INTENT_DISABLE, "session-one")
+    toggle(pipeline, SpecMessage.INTENT_ENABLE, "session-one", lang="en-US")
+    assert matches(pipeline, "session-one")
+    assert not matches(pipeline, "session-one", "toca jazz", "pt-PT")
 
 
 def test_disable_of_an_unregistered_intent_changes_nothing():

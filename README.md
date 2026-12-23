@@ -183,24 +183,26 @@ Padacioso ships as an OVOS pipeline plugin (`ovos-padacioso-pipeline-plugin`) an
 }
 ```
 
-A skill or another program can turn one intent off with the bus message `ovos.intent.disable`, and on again with `ovos.intent.enable`:
+A skill or another program can turn one intent off with the bus message `ovos.intent.disable`, and on again with `ovos.intent.enable`. Both messages have the same fields:
 
 ```json
 {
   "type": "ovos.intent.disable",
-  "data": {"skill_id": "music.skill", "intent_name": "play_music", "lang": "en-US"},
+  "data": {"skill_id": "music.skill", "intent_name": "play_music"},
   "context": {"session": {"session_id": "kitchen-satellite"}}
 }
 ```
 
-Without `lang`, the message applies to all languages. The session in `context` sets the scope:
+- `skill_id` and `intent_name` are required. They are the names that the skill registers. `ovos-core` lists them in its reply to `ovos.intent.list`.
+- `lang` is optional, for example `"lang": "en-US"`. With it, the message acts on that language only. Without it, the message acts on all languages.
+- `session_id` is the session of the device, such as a satellite. It sets the scope:
 
-| Session in the message | Effect of a disable |
-|---|---|
-| A named session, such as `kitchen-satellite` | The intent stops for that session only |
-| `default`, or no session | The intent stops for all sessions |
+| Session in the message | `ovos.intent.disable` | `ovos.intent.enable` |
+|---|---|---|
+| A named session, such as `kitchen-satellite` | Turns the intent off for that session only | Cancels a disable from that session only |
+| `default`, or no `context` | Turns the intent off for all sessions | Cancels a disable from `default` only |
 
-An enable removes only a disable from the same session. The disabled state stays when the skill registers the intent again. It ends when the intent is removed or when the plugin restarts.
+The plugin sends no reply. The intent stays off when the skill registers it again. The state ends when the intent is removed or when the plugin restarts. After a restart, send the disable again when the skill is loaded.
 
 ## Related projects
 
