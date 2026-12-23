@@ -183,7 +183,7 @@ Padacioso ships as an OVOS pipeline plugin (`ovos-padacioso-pipeline-plugin`) an
 }
 ```
 
-A skill or another program can turn one intent off with the bus message `ovos.intent.disable`, and on again with `ovos.intent.enable`. Both messages have the same fields:
+A skill or another program can turn one intent off with the bus message `ovos.intent.disable`, and on again with `ovos.intent.enable`. Send it with a bus client, such as [ovos-bus-client](https://github.com/OpenVoiceOS/ovos-bus-client). Both messages have the same fields:
 
 ```json
 {
@@ -193,16 +193,29 @@ A skill or another program can turn one intent off with the bus message `ovos.in
 }
 ```
 
-- `skill_id` and `intent_name` are required. They are the names that the skill registers. `ovos-core` lists them in its reply to `ovos.intent.list`.
+- `skill_id` and `intent_name` are required. `ovos-core` lists both names in its reply to `ovos.intent.list`.
+- `intent_name` has no `.intent` suffix. For the file `play_music.intent`, send `play_music`. The plugin ignores a name that it does not know.
 - `lang` is optional, for example `"lang": "en-US"`. With it, the message acts on that language only. Without it, the message acts on all languages.
-- `session_id` is the session of the device, such as a satellite. It sets the scope:
+- `session_id` is the session of the device, such as a satellite. It sets the scope, as the table below shows.
+
+**Limit:** skills made with `ovos-workshop`, the usual library for OVOS skills, do not follow the table with the default bus settings. A disable from any session turns the intent off for all sessions and all languages. An enable from any session turns it on again for all of them. The cause is that the bus client also sends each message on its legacy topic. The skill receives that message and removes or restores its own intent.
+
+These skills follow the table when the environment variable `OVOS_BUS_EMIT_LEGACY=false` is set for each OVOS process. Components that listen only to legacy topics then stop receiving those messages. Other skills always follow the table.
 
 | Session in the message | `ovos.intent.disable` | `ovos.intent.enable` |
 |---|---|---|
 | A named session, such as `kitchen-satellite` | Turns the intent off for that session only | Cancels a disable from that session only |
 | `default`, or no `context` | Turns the intent off for all sessions | Cancels a disable from `default` only |
 
-The plugin sends no reply. The intent stays off when the skill registers it again. The state ends when the intent is removed or when the plugin restarts. After a restart, send the disable again when the skill is loaded.
+The plugin sends no reply. These events change the state of a disabled intent:
+
+| Event | State of the intent |
+|---|---|
+| The skill registers it again, and did not remove it first | Stays off |
+| The skill reloads, which removes the intent and registers it again | On |
+| The plugin restarts, and the skill registers the intent again | On |
+
+To keep the intent off after a reload or a restart, send the disable again when the skill is loaded.
 
 ## Related projects
 
