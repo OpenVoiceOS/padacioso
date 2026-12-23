@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.5a2](https://github.com/OpenVoiceOS/padacioso/tree/2.5.5a2) (2026-12-23)
+
+[Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/2.5.5a1...2.5.5a2)
+
+**Merged pull requests:**
+
+- docs: keep one README, with the template syntax [\#135](https://github.com/OpenVoiceOS/padacioso/pull/135) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [2.5.5a1](https://github.com/OpenVoiceOS/padacioso/tree/2.5.5a1) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/2.5.4a1...2.5.5a1)
@@ -380,10 +388,6 @@
 ## [0.2.4a1](https://github.com/OpenVoiceOS/padacioso/tree/0.2.4a1) (2024-10-16)
 
 [Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/0.2.3a1...0.2.4a1)
-
-**Merged pull requests:**
-
-- fix:standardize\_lang [\#27](https://github.com/OpenVoiceOS/padacioso/pull/27) ([JarbasAl](https://github.com/JarbasAl))
 
 ## [0.2.3a1](https://github.com/OpenVoiceOS/padacioso/tree/0.2.3a1) (2024-10-14)
 
