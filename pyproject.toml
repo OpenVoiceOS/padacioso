@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "padacioso"
 dynamic = ["version"]
 description = "dead simple intent parser"
-readme = "readme.md"
+readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "jarbasai", email = "jarbasai@mailfence.com" }]
 requires-python = ">=3.8"
