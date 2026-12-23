@@ -52,7 +52,6 @@ def pipeline(request):
     return pipeline
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="padacioso#98")
 def test_disable_in_a_named_session_leaves_the_other_sessions(pipeline):
     toggle(pipeline, SpecMessage.INTENT_DISABLE, "session-one")
     assert not matches(pipeline, "session-one")
@@ -60,7 +59,6 @@ def test_disable_in_a_named_session_leaves_the_other_sessions(pipeline):
     assert matches(pipeline, "default")
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="padacioso#98")
 def test_enable_in_a_named_session_leaves_the_device_wide_disable(pipeline):
     toggle(pipeline, SpecMessage.INTENT_DISABLE, "default")
     toggle(pipeline, SpecMessage.INTENT_ENABLE, "session-one")
@@ -68,7 +66,6 @@ def test_enable_in_a_named_session_leaves_the_device_wide_disable(pipeline):
     assert not matches(pipeline, "default")
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="padacioso#99")
 @pytest.mark.parametrize("register", [register_template, register_legacy])
 def test_re_registration_keeps_the_disable(pipeline, register):
     toggle(pipeline, SpecMessage.INTENT_DISABLE, "session-one")

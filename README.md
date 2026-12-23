@@ -183,6 +183,25 @@ Padacioso ships as an OVOS pipeline plugin (`ovos-padacioso-pipeline-plugin`) an
 }
 ```
 
+A skill or another program can turn one intent off with the bus message `ovos.intent.disable`, and on again with `ovos.intent.enable`:
+
+```json
+{
+  "type": "ovos.intent.disable",
+  "data": {"skill_id": "music.skill", "intent_name": "play_music", "lang": "en-US"},
+  "context": {"session": {"session_id": "kitchen-satellite"}}
+}
+```
+
+Without `lang`, the message applies to all languages. The session in `context` sets the scope:
+
+| Session in the message | Effect of a disable |
+|---|---|
+| A named session, such as `kitchen-satellite` | The intent stops for that session only |
+| `default`, or no session | The intent stops for all sessions |
+
+An enable removes only a disable from the same session. The disabled state stays when the skill registers the intent again. It ends when the intent is removed or when the plugin restarts.
+
 ## Related projects
 
 - [ovos-padatious-pipeline-plugin](https://github.com/OpenVoiceOS/ovos-padatious-pipeline-plugin): the neural-network intent parser that Padacioso can replace

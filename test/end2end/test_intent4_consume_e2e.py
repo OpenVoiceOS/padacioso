@@ -134,9 +134,8 @@ class TestSpecDeregister(_Intent4PadaciosoHarness):
 class TestSpecDisableEnable(_Intent4PadaciosoHarness):
     """§8.5: ``ovos.intent.disable`` suppresses, ``ovos.intent.enable`` re-arms.
 
-    Padacioso has no native suppression flag, so disable removes the intent's
-    regexes from the container while retaining the expanded samples for
-    re-arming — registration-scoped suppression per §8.5.
+    The container keeps the definition of a disabled intent, and the pipeline
+    drops it from the match candidates of the sessions the disable reaches.
     """
 
     def test_spec_disable_suppresses_intent(self):

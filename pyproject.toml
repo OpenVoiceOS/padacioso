@@ -9,7 +9,7 @@ description = "dead simple intent parser"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [{ name = "jarbasai", email = "jarbasai@mailfence.com" }]
-requires-python = ">=3.8"
+requires-python = ">=3.11"
 dependencies = [
     "simplematch",
     "ovos-spec-tools>=1.11.0a1",
