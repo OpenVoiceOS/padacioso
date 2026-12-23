@@ -5,7 +5,7 @@ Padacioso is a dependency-light intent parser for [OpenVoiceOS](https://openvoic
 ## Features
 
 - `(one|of|these)` alternation and `[optional]` syntax
-- `{entity}` capture groups with optional type annotations (`:int`, `:float`, `:word`)
+- `{entity}` slots, with an optional type before the name: `{number:amount}`
 - Fuzzy matching fallback
 - Context gating and keyword exclusion
 - Symmetric normalization: apostrophe variants and extra whitespace are handled identically in training data and at query time
@@ -29,6 +29,29 @@ container.add_entity("song", ["bohemian rhapsody", "stairway to heaven"])
 result = container.calc_intent("play bohemian rhapsody")
 # {'name': 'play', 'entities': {'song': 'bohemian rhapsody'}, 'conf': 1.0}
 ```
+
+### Template syntax
+
+| Syntax | Meaning | Example |
+|---|---|---|
+| `(a\|b)` | one of the words | `(hi\|hey\|hello)` |
+| `[a]` | optional | `hello [world]` |
+| `{name}` | a slot that takes any text | `buy {item}` |
+| `{type:name}` | a slot with a type of OVOS-INTENT-1 | `wait {number:amount} minutes` |
+| `*` | any text, which is not returned | `say *` |
+
+One template can hold more than one slot. The values of an entity are examples, and a slot also takes other text:
+
+```python
+container = IntentContainer()
+container.add_intent("search", ["search for {query} on {engine}", "find {query} (with|using) {engine}"])
+container.add_entity("engine", ["abc", "xyz"])
+
+container.calc_intent("find cats using xyz")
+# {'name': 'search', 'entities': {'query': 'cats', 'engine': 'xyz'}, 'conf': 0.96}
+```
+
+The type comes first and the name second. In the pipeline plugin, the value of a typed slot must share a word with a value of that type that the assistant found in the sentence. Without this list of values, a typed slot takes any text.
 
 ### Confidence scoring
 
@@ -163,6 +186,7 @@ Padacioso ships as an OVOS pipeline plugin (`ovos-padacioso-pipeline-plugin`) an
 ## Related projects
 
 - [ovos-padatious-pipeline-plugin](https://github.com/OpenVoiceOS/ovos-padatious-pipeline-plugin): the neural-network intent parser that Padacioso can replace
+- [Padaos](https://github.com/MycroftAI/padaos): the regex intent parser that inspired Padacioso
 - [simplematch](https://github.com/tfeldmann/simplematch): the pattern-matching library Padacioso builds on
 
 ## License
