@@ -125,6 +125,7 @@ def test_a_removal_that_removes_nothing_keeps_the_disable():
     target = {"skill_id": "music.skill", "intent_name": "play_music.intent"}
     pipeline.handle_register_template(Message(
         "register", {**target, "lang": "en-US", "samples": SAMPLES}))
+    assert pipeline.calc_intent("play jazz", "en-US") is not None
     pipeline.handle_disable_intent(Message("disable", target))
     pipeline.handle_deregister_intent(Message("deregister", target))
     assert pipeline.calc_intent("play jazz", "en-US") is None
