@@ -198,7 +198,7 @@ A skill or another program can turn one intent off with the bus message `ovos.in
 - `lang` is optional, for example `"lang": "en-US"`. With it, the message acts on that language only. Without it, the message acts on all languages.
 - `session_id` is the session of the device, such as a satellite. It sets the scope, as the table below shows.
 
-**Limit:** skills made with `ovos-workshop`, the usual library for OVOS skills, do not follow the table with the default bus settings. A disable from any session turns the intent off for all sessions and all languages. An enable from any session turns it on again for all of them. The cause is that the bus client also sends each message on its legacy topic. The skill receives that message and removes or restores its own intent.
+**Limit:** skills made with `ovos-workshop`, the usual library for OVOS skills, do not follow the table with the default bus settings. A disable from any session turns the intent off for all sessions and all languages. An enable from any session turns it on again for all of them. The cause is that the bus client also sends each message on its legacy topic. The legacy message has no `skill_id`. Each `ovos-workshop` skill that has an intent with this name removes or restores it, also when the message was for another skill.
 
 These skills follow the table when the environment variable `OVOS_BUS_EMIT_LEGACY=false` is set for each OVOS process. Components that listen only to legacy topics then stop receiving those messages. Other skills always follow the table.
 
