@@ -42,7 +42,8 @@ The plugin does not read `ovos.intent.register.keyword`, because it matches temp
 ## Rules
 
 - A registration without `lang` uses the configured language.
-- The intent ID is `<skill_id>:<intent_name>`. The plugin removes a `.intent` suffix from a `padatious:register_intent` name.
+- The intent ID is `<skill_id>:<intent_name>`. The `ovos.intent.*` messages give the two parts in separate fields.
+- The `name` field of `padatious:register_intent` and the `intent_name` field of `detach_intent` hold this full ID. The plugin removes a `.intent` suffix from both.
 - A second registration with the same ID and language replaces the templates.
 - A second registration adds its `blacklist` phrases to the phrases that the intent already has.
 

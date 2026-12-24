@@ -74,7 +74,7 @@ Padacioso skips a template in these cases:
 - Its number of words differs from that of the utterance by more than 2, and by more than half of the utterance.
 - It has literal words, and none of them is in the utterance.
 
-The confidence of a fuzzy match is the mean of two numbers. One number is the string similarity of the utterance and the variant. The other is a sum of fixed terms for the looseness of the variant. Do not compare it with the values in the table above.
+The confidence of a fuzzy match is the mean of two numbers. One number is the string similarity of the utterance and the variant. The other grows with the looseness of the variant: 0.35, plus 0.05 when the variant has a slot, plus 0.01 for each character that the variant is longer than the utterance, to a maximum of 1. Do not compare it with the values in the table above.
 
 ## Benchmark
 

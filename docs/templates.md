@@ -60,7 +60,7 @@ In `{number:amount}`, the type is `number` and the slot name is `amount`. `ovos-
 
 `ovos-workshop` replaces each `<name>` reference before it sends a template to an engine. The pipeline plugin skips a malformed line, logs a warning, and keeps the other lines.
 
-The `#` and `:0` marks of Padatious are not template syntax (issue [#13](https://github.com/OpenVoiceOS/padacioso/issues/13)).
+The `:0` mark of Padatious is not template syntax. The `#` mark is not template syntax either (issue [#13](https://github.com/OpenVoiceOS/padacioso/issues/13)).
 
 ## Entities
 
@@ -85,7 +85,7 @@ A template with many choices expands into many sentences. Each sentence stays in
 - Each line keeps at least one sentence.
 - Padacioso logs a warning that names the intent and the line.
 
-A dropped sentence does not match through the templates. Split a long line into shorter lines, or give a larger `max_expansions`:
+A dropped sentence does not match through the templates. Write templates with fewer choices, or give a larger `max_expansions`. To split a line does not help, because all lines of the intent share the limit:
 
 ```python
 container = IntentContainer(max_expansions=200000)

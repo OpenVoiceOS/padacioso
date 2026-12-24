@@ -144,17 +144,25 @@ def check_numbers():
     missing = re.search(r"slot_context,\s*typed, (0\.\d+)\)", text).group(1)
     wrong = re.search(r"penalty \+= (0\.\d+)\n", text).group(1)
     base, scale = re.search(r"round\((0\.\d+) \+ (0\.\d+) \* ratio", text).groups()
+    fuzzy = float(re.search(r"self\._fuzzy_score\(query, s, (0\.\d+)\)", text).group(1))
+    star, slot = (re.search(rf'if "{mark}" in s:.*\n\s+fuzzy_penalty \+= (0\.\d+)', text).group(1)
+                  for mark in (r"\*", r"\{"))
+    char = re.search(r"diff \* (0\.\d+)", text).group(1)
+    loose = f"{fuzzy + float(star):.2f}"
     table = [code(r[1])[0] for r in rows("docs/matching.md", "Cause")]
     same("confidence table", table,
          [f"-{missing}", f"-{wrong}", f"-({base} + {scale} * s)"])
     for page, phrase in (("docs/templates.md", f"which is {limit}."),
+                         ("docs/matching.md",
+                          f"{loose}, plus {slot} when the variant has a slot, plus {char} "),
                          ("docs/prerelease-quirks.md", f"{limit} by default"),
                          ("docs/prerelease-quirks.md",
                           f"from {base} to {float(base) + float(scale):.2f}"),
                          ("docs/pipeline.md", f"of {words} words or more")):
         if phrase not in read(page):
             ERRORS.append(f"{page}: missing {phrase!r}")
-    print(f"limits {limit} and {words}, penalties {missing}, {wrong}, {base}+{scale}")
+    print(f"limits {limit} and {words}, penalties {missing}, {wrong}, {base}+{scale}, "
+          f"fuzzy {loose}, {slot}, {char}")
 
 
 def literals(tree):
@@ -202,8 +210,28 @@ def test_results():
     return want
 
 
+def keyword_results():
+    """utterance -> the name that test_required_keywords.py asserts for it,
+    for calls with the default keywords and no sibling intent."""
+    tree = ast.parse(read("test/test_required_keywords.py"))
+    names = {n.targets[0].id: n.value.value for n in tree.body
+             if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)}
+    want = {}
+    for call in ast.walk(tree):
+        if not (isinstance(call, ast.Call) and ast.unparse(call.func)
+                in ("self.assertEqual", "self.assertIsNone")):
+            continue
+        got = call.args[0]
+        if isinstance(got, ast.Call) and ast.unparse(got.func) == "container_match" \
+                and len(got.args) == 1 and not got.keywords:
+            want[got.args[0].value] = (names[call.args[1].id]
+                                       if call.func.attr == "assertEqual" else None)
+    return want
+
+
 def check_examples():
     results = test_results()
+    keywords = keyword_results()
     sources = [literals(ast.parse(read(f"test/{f}.py")))
                for f in ("test_padacioso", "test_required_keywords", "test_pipeline")]
     known = [v for values in sources for v in values]
@@ -224,12 +252,8 @@ def check_examples():
                 utterance = ast.literal_eval(utterance)
                 shown = ast.literal_eval(shown)
                 if name == "docs/python-api.md":
-                    keywords = read("test/test_required_keywords.py")
-                    if f'"{utterance}"' not in keywords:
-                        ERRORS.append(f"{name}: no test uses {utterance!r}")
-                    required = "wikihow" in utterance
                     same(f"{name} {utterance!r}", shown,
-                         "skill.a:wikihow" if required else None)
+                         keywords.get(utterance, "no assertion"))
                 else:
                     asserted = results.get(utterance)
                     if asserted is None:

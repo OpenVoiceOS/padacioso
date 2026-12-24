@@ -30,7 +30,11 @@ For OpenVoiceOS, install the plugin dependencies in the environment that runs `o
 uv pip install --prerelease=allow "padacioso[extras]"
 ```
 
-The `plugins` extra of `ovos-core` 2.1.1 requires `padacioso` below 2.0.
+The 2.x plugin needs `ovos-bus-client` 2.4.0a1 or later. The stable `ovos-core` 2.1.1 requires `ovos-bus-client` below 2.0, so the 2.x plugin does not work with it. Use a prerelease of `ovos-core`. This command upgrades `ovos-core` and installs padacioso with it:
+
+```bash
+uv pip install --upgrade --prerelease=allow "ovos-core[plugins]"
+```
 
 ## Quickstart
 
