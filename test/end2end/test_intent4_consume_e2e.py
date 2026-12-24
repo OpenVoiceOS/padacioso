@@ -170,7 +170,7 @@ class TestSatelliteDisable(_Intent4PadaciosoHarness):
         return ovoscope.wait_for_match(
             self.bus, [f"{self.SKILL_ID}:hello", "complete_intent_failure"],
             timeout=10.0, emit=self._satellite(
-                "ovos.utterance.handle",
+                SpecMessage.UTTERANCE.value,
                 {"utterances": ["hello"], "lang": "en-US"},
                 device, session_id))
 

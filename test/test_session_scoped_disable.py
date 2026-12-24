@@ -37,7 +37,7 @@ def toggle(pipeline, topic, session_id, **data):
 
 
 def matches(pipeline, session_id, utterance="play jazz", lang="en-US"):
-    message = Message("ovos.utterance.handle", {}, in_session(session_id))
+    message = Message(SpecMessage.UTTERANCE.value, {}, in_session(session_id))
     match = pipeline.match_low([utterance], lang, message)
     return match is not None and match.match_type == INTENT
 
