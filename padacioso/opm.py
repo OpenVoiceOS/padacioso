@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from os.path import isfile
-from typing import Optional, Dict, List, Union
+from typing import Optional, Dict, List, Set, Tuple, Union
 
 from ovos_bus_client.client import MessageBusClient
 from ovos_bus_client.message import Message
@@ -12,6 +12,7 @@ from ovos_plugin_manager.templates.pipeline import ConfidenceMatcherPipeline, In
 from ovos_spec_tools import (closest_lang, standardize_lang, SpecMessage,
                              gate_satisfied, expand, MalformedTemplate,
                              context_slot_candidates)
+from ovos_spec_tools.session import DEFAULT_SESSION_ID, resolve_session_id
 from ovos_spec_tools import (REGISTERED_TYPES, MalformedTypedSlots,
                              declared_slot_types,
                              drop_unregistered_typed_slots,
@@ -95,16 +96,10 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
 
         self.registered_intents = []
         self.registered_entities = []
-        # OVOS-INTENT-4 §8.5 enable/disable: keep the expanded template samples
-        # keyed by (lang, internal_name) so a disabled intent can be re-armed
-        # without losing its definition. Populated by the spec template path.
-        self._template_samples = {}
-        # A disable can target an intent registered via *either* the spec
-        # template path or the legacy ``padatious:register_intent`` path (which
-        # does not fill ``_template_samples``). Stash the live samples pulled
-        # from the container at disable time, keyed by (lang, internal_name), so
-        # enable can re-arm regardless of how the intent was registered.
-        self._disabled_intents = {}
+        # OVOS-INTENT-4 §8.5 — the internal names that are disabled, keyed by
+        # (session_id, lang). The container keeps the definition;
+        # ``calc_intent`` drops the disabled candidates.
+        self._disabled_intents: Dict[Tuple[str, str], Set[str]] = {}
         # OVOS-CONTEXT-1 §6/§6.1 — optional requires_context/excludes_context
         # gating declarations, keyed by internal intent name. Independent of
         # lang and of the enable/disable/detach match state: retained until the
@@ -323,7 +318,9 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
         Args:
             message (Message): message triggering action
         """
-        self.__detach_intent(message.data.get('intent_name'))
+        name = message.data.get('intent_name')
+        self.__detach_intent(name)
+        self._reset_disabled(_dealias_intent_name(name))
 
     def __detach_entity(self, name, lang):
         """ Remove an entity.
@@ -348,6 +345,7 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
         remove_list = [i for i in self.registered_intents if i.startswith(prefix)]
         for i in remove_list:
             self.__detach_intent(i)
+            self._reset_disabled(i)
         for en in self.registered_entities:
             if en["name"].startswith(prefix):
                 self.__detach_entity(en["name"], en["lang"])
@@ -537,7 +535,6 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
         self.__detach_intent(name, lang=lang)
         if name not in self.registered_intents:
             self.registered_intents.append(name)
-        self._template_samples[(lang, name)] = list(samples)
         self._store_context_gate(name, data)
         self._store_slot_blacklist(name, data, lang)
         self._store_slot_types(name, data, samples, lang)
@@ -619,8 +616,7 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
         if name is None:
             return
         self.__detach_intent(name)
-        for lang in self._intent_langs(message):
-            self._template_samples.pop((lang, name), None)
+        self._reset_disabled(name)
 
     def handle_deregister_entity(self, message: Message):
         """OVOS-INTENT-4 §8.3 — remove one entity (all langs if lang omitted)."""
@@ -642,8 +638,7 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
         for i in [i for i in self.registered_intents
                   if i == skill_id or i.startswith(prefix)]:
             self.__detach_intent(i)
-            for lang in self.containers:
-                self._template_samples.pop((lang, i), None)
+            self._reset_disabled(i)
         for en in list(self.registered_entities):
             if en["name"] == skill_id or en["name"].startswith(prefix):
                 self.__detach_entity(en["name"], en["lang"])
@@ -652,40 +647,46 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
             if not (e["name"] == skill_id or e["name"].startswith(prefix))]
 
     def handle_disable_intent(self, message: Message):
-        """OVOS-INTENT-4 §8.5 — suppress an intent without losing its definition.
-
-        The container has no native disable, so the regexes are removed from
-        matching while the expanded samples are retained for re-arming (§8.5).
-        """
+        """OVOS-INTENT-4 §8.5 — suppress an intent for the message's session."""
         name = self._spec_target(message, "intent_name",
                                  SpecMessage.INTENT_DISABLE.value)
         if name is None:
             return
+        session_id = resolve_session_id(message.context.get("session") or {})
         for lang in self._intent_langs(message):
-            samples = self.containers[lang].intent_samples.get(name)
-            if samples is not None:
-                # retain the live samples so a legacy-registered intent (which
-                # never populated ``_template_samples``) can still be re-armed
-                self._disabled_intents[(lang, name)] = list(samples)
-                self.containers[lang].remove_intent(name)
+            if name in self.containers[lang].intent_samples:
+                self._disabled_intents.setdefault((session_id, lang), set()).add(name)
 
     def handle_enable_intent(self, message: Message):
-        """OVOS-INTENT-4 §8.5 — re-arm a previously disabled intent."""
+        """OVOS-INTENT-4 §8.5 — re-arm what a disable on this session suppressed."""
         name = self._spec_target(message, "intent_name",
                                  SpecMessage.INTENT_ENABLE.value)
         if name is None:
             return
+        session_id = resolve_session_id(message.context.get("session") or {})
         for lang in self._intent_langs(message):
-            if name in self.containers[lang].intent_samples:
-                self._disabled_intents.pop((lang, name), None)
-                continue  # already enabled, no-op
-            # prefer the samples stashed at disable time (works for both the
-            # spec and legacy registration paths); fall back to the retained
-            # template definition for a spec-registered intent.
-            samples = (self._disabled_intents.pop((lang, name), None)
-                       or self._template_samples.get((lang, name)))
-            if samples:
-                self.containers[lang].add_intent(name, samples)
+            self._disabled_intents.get((session_id, lang), set()).discard(name)
+
+    def _reset_disabled(self, name: str):
+        """Forget every session's disable of an intent that was removed.
+
+        OVOS-INTENT-4 §8.5 — a re-registration keeps the disabled state unless
+        the producer deregisters first. A language that still holds the intent
+        keeps its state.
+        """
+        for (_, lang), names in list(self._disabled_intents.items()):
+            if name not in self.containers[lang].intent_samples:
+                names.discard(name)
+
+    def _disabled_for(self, session_id: str, lang: str) -> frozenset:
+        """The intents that ``session_id`` must not match (OVOS-INTENT-4 §8.5).
+
+        A disable under the default session is device-wide, because every
+        session inherits the default registrations (§11.2).
+        """
+        return frozenset().union(
+            *(self._disabled_intents.get((sid, lang), ())
+              for sid in (DEFAULT_SESSION_ID, session_id)))
 
     def calc_intent(self, utterances: List[str], lang: str = None,
                     message: Optional[Message] = None) -> Optional[PadaciosoIntent]:
@@ -715,6 +716,7 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
         # blacklists it carries as frozensets (hashable) instead.
         blacklisted_intents = frozenset(sess.blacklisted_intents or [])
         blacklisted_skills = frozenset(sess.blacklisted_skills or [])
+        disabled_intents = self._disabled_for(sess.session_id, lang)
 
         intent_container = self.containers.get(lang)
         ctx = sess.intent_context or {}
@@ -732,7 +734,7 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
                 ctx, list(slots), owner_id=name.split(":")[0]).items()
         ) if ctx else frozenset()
         # Invalidate the burst cache once per match call: registrations,
-        # deregistrations, disables and detaches all mutate the container
+        # deregistrations and detaches all mutate the container
         # between calls, and a stale cache entry would keep a removed intent
         # matching. The intra-call burst (multiple ASR hypotheses below) still
         # benefits from the cache after this clear.
@@ -740,7 +742,8 @@ class PadaciosoPipeline(ConfidenceMatcherPipeline):
         typed = _typed_slot_map(message)
         intents = [_calc_padacioso_intent(utt, intent_container,
                                           blacklisted_intents, blacklisted_skills,
-                                          slot_context, _listed_spans(typed, utt))
+                                          slot_context, _listed_spans(typed, utt),
+                                          disabled_intents)
                    for utt in utterances]
         intents = [i for i in intents if i is not None]
         # OVOS-CONTEXT-1 §6/§6.1 — drop candidates whose requires_context /
@@ -1009,15 +1012,17 @@ def _calc_padacioso_intent(utt: str,
                            blacklisted_intents: frozenset = frozenset(),
                            blacklisted_skills: frozenset = frozenset(),
                            slot_context: frozenset = frozenset(),
-                           typed_spans: frozenset = frozenset()) -> \
+                           typed_spans: frozenset = frozenset(),
+                           disabled_intents: frozenset = frozenset()) -> \
         Optional[PadaciosoIntent]:
     """
     Try to match an utterance to an intent in an intent_container
 
-    The session blacklists (and the OVOS-CONTEXT-1 §7 slot candidates) are
-    passed as hashable frozensets so this stays ``lru_cache``-able (Session is
-    unhashable under ovos-bus-client>=2.4.0a1); a session with different live
-    context therefore never reuses another session's cached match.
+    The session blacklists, the OVOS-CONTEXT-1 §7 slot candidates and the
+    intents disabled for the session (OVOS-INTENT-4 §8.5) are passed as
+    hashable frozensets so this stays ``lru_cache``-able (Session is unhashable
+    under ovos-bus-client>=2.4.0a1); a session with different live context
+    therefore never reuses another session's cached match.
     @return: matched PadaciosoIntent
     """
     try:
@@ -1031,6 +1036,7 @@ def _calc_padacioso_intent(utt: str,
                                                             typed_spans)
                    if i is not None
                    and i["name"] not in blacklisted_intents
+                   and i["name"] not in disabled_intents
                    and i["name"].split(":")[0] not in blacklisted_skills]
         if len(intents) == 0:
             return None

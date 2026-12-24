@@ -165,34 +165,25 @@ class Intent4RegistrationTest(unittest.TestCase):
                 "lang": "en-US", "samples": ["play {query}"],
             }))
         reg()
-        # disable removes it from matching but keeps the definition (§8.5).
-        # assert at the container level to avoid the engine's per-utterance
-        # lru_cache (keyed on container+session identity) masking re-arming.
+        # disable stops the match but keeps the definition (§8.5)
         svc.handle_disable_intent(Message(
             self.SpecMessage.INTENT_DISABLE.value, {
                 "skill_id": "music.skill", "intent_name": "play_music",
                 "lang": "en-US"}))
-        self.assertNotIn("music.skill:play_music",
-                         svc.containers["en-US"].intent_samples)
-        # definition retained for re-arming
-        self.assertIn(("en-US", "music.skill:play_music"),
-                      svc._template_samples)
+        self.assertIsNone(svc.calc_intent("play jazz", "en-US"))
+        self.assertIn("music.skill:play_music",
+                      svc.containers["en-US"].intent_samples)
         # enable re-arms it
         svc.handle_enable_intent(Message(
             self.SpecMessage.INTENT_ENABLE.value, {
                 "skill_id": "music.skill", "intent_name": "play_music",
                 "lang": "en-US"}))
-        self.assertIn("music.skill:play_music",
-                      svc.containers["en-US"].intent_samples)
         intent = svc.calc_intent("play jazz", "en-US")
         self.assertEqual(intent.name, "music.skill:play_music")
 
     def test_disable_then_enable_legacy_registered(self):
-        # §8.5 must re-arm an intent registered via the *legacy*
-        # ``padatious:register_intent`` path too — that path never populates
-        # ``_template_samples``, so enable relies on the samples stashed at
-        # disable time. Regression for a disabled legacy intent that could
-        # never be re-enabled (stayed unmatched forever).
+        # §8.5 applies to an intent registered on the legacy
+        # ``padatious:register_intent`` topic too
         svc = self.get_service()
         svc.register_intent(Message("padatious:register_intent", {
             "samples": ["play {query}"], "lang": "en-US",
@@ -203,14 +194,11 @@ class Intent4RegistrationTest(unittest.TestCase):
             self.SpecMessage.INTENT_DISABLE.value, {
                 "skill_id": "music.skill", "intent_name": "play_music",
                 "lang": "en-US"}))
-        self.assertNotIn("music.skill:play_music",
-                         svc.containers["en-US"].intent_samples)
+        self.assertIsNone(svc.calc_intent("play jazz", "en-US"))
         svc.handle_enable_intent(Message(
             self.SpecMessage.INTENT_ENABLE.value, {
                 "skill_id": "music.skill", "intent_name": "play_music",
                 "lang": "en-US"}))
-        self.assertIn("music.skill:play_music",
-                      svc.containers["en-US"].intent_samples)
         self.assertEqual(svc.calc_intent("play jazz", "en-US").name,
                          "music.skill:play_music")
 
