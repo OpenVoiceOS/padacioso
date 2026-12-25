@@ -15,6 +15,7 @@ This page lists what a 2.x prerelease does differently from the stable release 1
 | :--- | :--- | :--- |
 | Template expansion | a parser inside padacioso | `ovos-spec-tools`, which rejects a malformed template |
 | The `:0` mark | becomes a word slot | is not syntax |
+| Typed slot | `{name:type}`: `{number:int}` is a slot `number` that returns an integer | `{type:name}`: `{number:int}` is a slot `int` of the type `number` that returns text |
 | Text | matched as written, then without case | folded: case, diacritics, and punctuation |
 | Expansion limit | none | `max_expansions`, 50000 by default |
 | `*` penalty | 0.15 | from 0.05 to 0.25 |

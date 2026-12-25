@@ -41,5 +41,5 @@ Rules of the code:
 
 - A slot returns the words of the utterance, not the folded text (`test/test_slot_value_is_spoken.py`).
 - Matching folds text with `ovos_spec_tools.normalize_for_match`. Do not add a second fold.
-- The plugin takes both `padatious:register_intent` and `ovos.intent.register.template` for one intent and keeps one entry (`test/test_pipeline.py`).
+- The plugin takes both `padatious:register_intent` and `ovos.intent.register.template` for one intent and keeps one entry (`test/test_registration_collapse.py`).
 - When you change a default, a bus message, or a public method, change the page in `docs/` that names it.

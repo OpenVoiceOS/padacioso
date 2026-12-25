@@ -39,7 +39,7 @@ container.calc_intent("how do i tie a tie")["name"]
 | `exclude_keywords(intent_name, samples)` | rejects the intent when the query holds one of the keywords |
 | `require_keywords(intent_name, samples)` | rejects the intent when the query holds none of the keywords |
 | `require_context(intent_name, context_name)` | rejects the intent until the context is set |
-| `unrequire_context(intent_name, context_name)` | removes that requirement |
+| `unrequire_context(intent_name, context_name)` | removes that requirement. The intent stays rejected if `set_context` never set a context for it |
 | `exclude_context(intent_name, context_name)` | rejects the intent while the context is set |
 | `unexclude_context(intent_name, context_name)` | removes that exclusion |
 | `set_context(intent_name, context_name, context_val=None)` | sets a context for one intent |
