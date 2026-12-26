@@ -60,7 +60,7 @@ flowchart TD
 
 A registration can carry `requires_context` and `excludes_context`. Each entry is a key, or an object with `key` and `scope`. The plugin checks them against `intent_context` of the session. A private key belongs to the skill. The `shared` scope uses the key as it is.
 
-The gate acts on the best intent of each transcription. When the gate rejects it, the plugin does not try the second-best intent.
+The gate acts on the best intent of each transcription. When the gate rejects it, the plugin does not try the second-best intent (issue [#138](https://github.com/OpenVoiceOS/padacioso/issues/138)).
 
 ## Context slots
 

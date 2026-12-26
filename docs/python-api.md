@@ -57,7 +57,7 @@ container.calc_intent("how do i tie a tie")["name"]
 
 A keyword matches whole words only, after the [text normalization](matching.md#text-normalization). A keyword can have several words. Each call adds its keywords to the list of the intent.
 
-The check splits the query at spaces. A one-word keyword does not match inside text that has no spaces between words.
+The check splits the query at spaces. A one-word keyword does not match inside text that has no spaces between words, such as Chinese, Japanese, or Thai text (issue [#139](https://github.com/OpenVoiceOS/padacioso/issues/139)).
 
 ## Context
 
