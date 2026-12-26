@@ -1,194 +1,111 @@
 # Padacioso
+<!-- agent-hint
+covers: what padacioso is, how to install it, one example, and how to enable it in OpenVoiceOS
+source: padacioso/__init__.py, padacioso/opm.py, pyproject.toml, test/test_padacioso.py
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/index.md
+-->
 
-Padacioso is a dependency-light intent parser for [OpenVoiceOS](https://openvoiceos.org). It reads the same intent file format as [Padatious](https://github.com/OpenVoiceOS/ovos-padatious-pipeline-plugin), so it works as a drop-in replacement, but it matches with regex instead of a neural network.
+Padacioso is an intent parser for [OpenVoiceOS](https://openvoiceos.org) and for Python programs. It compares an utterance with example templates that you write. It needs no training and no model files.
 
-## Features
+Padacioso is a pattern matcher, not a language understanding model. It matches only what the templates cover.
 
-- `(one|of|these)` alternation and `[optional]` syntax
-- `{entity}` slots, with an optional type before the name: `{number:amount}`
-- Fuzzy matching fallback
-- Context gating and keyword exclusion
-- Symmetric normalization: apostrophe variants and extra whitespace are handled identically in training data and at query time
+The package holds two parts:
+
+- `IntentContainer`, a Python class that registers intents and matches text.
+- A pipeline plugin, `ovos-padacioso-pipeline-plugin`, for `ovos-core`. It reads the `padatious:register_intent` message and the OVOS-INTENT-4 template messages.
 
 ## Install
 
 ```bash
-pip install padacioso
+uv pip install --prerelease=allow padacioso
 ```
 
-## Quick start
+These pages describe the 2.x releases, which are prereleases. Without the flag, `uv` installs 1.0.0, which has its own template parser and no OVOS-INTENT-4 support.
+
+For OpenVoiceOS, install the plugin dependencies in the environment that runs `ovos-core`:
+
+```bash
+uv pip install --prerelease=allow "padacioso[extras]"
+```
+
+The 2.x plugin needs `ovos-bus-client` 2.4.0a1 or later. The stable `ovos-core` 2.1.1 requires `ovos-bus-client` below 2.0, so the 2.x plugin does not work with it. Use a prerelease of `ovos-core`. This command upgrades `ovos-core` and installs padacioso with it:
+
+```bash
+uv pip install --upgrade --prerelease=allow "ovos-core[plugins]"
+```
+
+## Quickstart
 
 ```python
 from padacioso import IntentContainer
 
 container = IntentContainer()
-container.add_intent("play", ["play {song}", "play some {song}", "put on {song}"])
-container.add_intent("weather", ["what is the weather [today]", "weather forecast"])
-container.add_entity("song", ["bohemian rhapsody", "stairway to heaven"])
+container.add_intent("buy", ["buy {item}", "purchase {item}", "get {item}", "get {item} for me"])
+container.add_entity("item", ["milk", "cheese"])
 
-result = container.calc_intent("play bohemian rhapsody")
-# {'name': 'play', 'entities': {'song': 'bohemian rhapsody'}, 'conf': 1.0}
+container.calc_intent("buy milk")
+# {'entities': {'item': 'milk'}, 'conf': 1.0, 'name': 'buy'}
+
+container.calc_intent("buy beer")
+# {'entities': {'item': 'beer'}, 'conf': 0.9, 'name': 'buy'}
+
+container.calc_intent("bye")
+# {'name': None, 'entities': {}}
 ```
 
-### Template syntax
+An entity lists example values. A slot also takes other values, with a lower confidence.
 
-| Syntax | Meaning | Example |
-|---|---|---|
-| `(a\|b)` | one of the words | `(hi\|hey\|hello)` |
-| `[a]` | optional | `hello [world]` |
-| `{name}` | a slot that takes any text | `buy {item}` |
-| `{type:name}` | a slot with a type of OVOS-INTENT-1 | `wait {number:amount} minutes` |
-| `*` | any text, which is not returned | `say *` |
+## Use in OpenVoiceOS
 
-One template can hold more than one slot. The values of an entity are examples, and a slot also takes other text:
+The default pipeline does not include padacioso. Add its stage IDs to the `intents.pipeline` list in `mycroft.conf`:
 
-```python
-container = IntentContainer()
-container.add_intent("search", ["search for {query} on {engine}", "find {query} (with|using) {engine}"])
-container.add_entity("engine", ["abc", "xyz"])
+- `ovos-padacioso-pipeline-plugin-high`
+- `ovos-padacioso-pipeline-plugin-medium`
+- `ovos-padacioso-pipeline-plugin-low`
 
-container.calc_intent("find cats using xyz")
-# {'name': 'search', 'entities': {'query': 'cats', 'engine': 'xyz'}, 'conf': 0.96}
-```
+Your list replaces the [default list](https://github.com/OpenVoiceOS/ovos-config/blob/dev/ovos_config/mycroft.conf), so keep the other stages that you need. Then restart OpenVoiceOS.
 
-The type comes first and the name second. In the pipeline plugin, the value of a typed slot must share a word with a value of that type that the assistant found in the sentence. Without this list of values, a typed slot takes any text.
-
-### Confidence scoring
-
-| Situation | Confidence |
-|---|---|
-| Exact, cased match, registered entity value | 1.00 |
-| Exact match, entity value not in samples | 0.90 |
-| Exact match, unregistered entity | 0.96 |
-| Wildcard (`*`), proportional to open-token ratio | −0.05 … −0.25 |
-
-Queries and training samples are both lowercased before matching (`OVOS-INTENT-1` normalization), so a query never reaches `calc_intent` with different casing than its pattern. The case-insensitive path exists in the matcher for callers that bypass this normalization, but `calc_intent`/`calc_intents` always see already-lowercased input.
-
-### Fuzzy matching
-
-```python
-container = IntentContainer(fuzz=True)
-```
-
-Enables approximate matching for utterances that are close but not exact.
-
-### Context gating
-
-```python
-container.require_context("purchase", "authenticated")
-container.set_context("purchase", "authenticated")
-container.exclude_keywords("music", ["stop"])
-container.require_keywords("wikihow", ["wikihow", "wiki how"])
-```
-
-`exclude_keywords` suppresses an intent when one of its keywords occurs in the query. `require_keywords` suppresses an intent when none of its keywords occurs. A keyword occurs as a sequence of whole words, so `wikihow` does not occur in `wikihowto`.
-
-## Accuracy
-
-Run `python benchmark/accuracy.py` to reproduce. 268 test cases: 244 labelled match utterances across 22 intents, 24 deliberate no-match cases.
-
-### Template coverage (utterances close to training patterns)
-
-When test utterances are paraphrases that stay close to the training templates:
-
-| Mode | Accuracy | Precision | Recall | F1 | False positives |
-|---|---|---|---|---|---|
-| `fuzz=False` | **98.5%** | **100%** | 98.4% | 0.992 | 0 / 24 |
-| `fuzz=True` | 97.8% | 98.4% | 99.2% | 0.988 | 4 / 24 |
-
-### Natural language recall (real human utterances)
-
-When test utterances are genuinely natural, with contractions, idioms, indirect phrasing, and British
-colloquialisms, the benchmark uses the same training templates unchanged:
-
-| Mode | Accuracy | Precision | Recall | F1 | False positives |
-|---|---|---|---|---|---|
-| `fuzz=False` | 30% | **100%** | 23% | 0.38 | 0 / 24 |
-| `fuzz=True` | 51% | 97% | 48% | 0.64 | 4 / 24 |
-
-This is expected and by design. Padacioso is a **pattern matcher**, not an NLU engine. It matches
-exactly what its training templates cover. For `"it's dark in here"` to trigger `lights_on`, the
-skill author must add that phrasing (or a generalisation of it) to the intent file. This gives
-deterministic, auditable behaviour at the cost of requiring broader training coverage.
-
-The natural-language dataset is included (`benchmark/dataset.py`) to make this tradeoff visible
-and to help skill authors understand which phrasings need explicit template coverage.
-
-### Engine comparison (natural language, same dataset)
-
-Run `uv run python benchmark/compare.py` to reproduce. All engines use identical training templates
-and are evaluated on the same 268 natural-language cases.
-
-| Engine | Accuracy | Precision | Recall | F1 | False positives | Query latency |
-|---|---|---|---|---|---|---|
-| padaos (regex) | 25.4% | **100%** | 18.0% | 0.306 | 0 / 24 | 0.10 ms |
-| padacioso `fuzz=False` | 30.2% | **100%** | 23.4% | 0.379 | 0 / 24 | **0.17 ms** |
-| padacioso `fuzz=True` | **51.1%** | 96.7% | **48.0%** | **0.641** | 4 / 24 | 26.9 ms |
-| padatious (neural) | 48.9% | 95.7% | 45.9% | 0.620 | 5 / 24 | 0.79 ms |
-| rapidfuzz token_set_ratio | 42.9% | 94.2% | 39.8% | 0.559 | 6 / 24 | 0.44 ms |
-
-padaos and padacioso `fuzz=False` are the most precise (zero false positives) but only match
-utterances that closely follow the training templates. `fuzz=True` reaches the same recall
-as the neural padatious at lower latency on cache-warm queries, but costs ~27 ms per query.
-For production use, `fuzz=False` is recommended. Add `fuzz=True` only when recall on
-natural phrasing matters more than latency.
-
-## Performance
-
-Benchmarks on a mid-range laptop (single thread, Python 3.11, 500 iterations):
-
-| Scenario | Median | p95 |
-|---|---|---|
-| Register 20 intents | 2.7 ms | 3.2 ms |
-| Query, exact match (20 intents) | 0.46 ms | 0.72 ms |
-| Query, entity match (20 intents) | 0.48 ms | 0.69 ms |
-| Query, no match (20 intents) | 0.48 ms | 0.73 ms |
-| Query, exact match (100 intents) | 0.61 ms | 0.84 ms |
-| Query, exact match (500 intents) | 1.05 ms | 1.39 ms |
-| Query, exact match (10 000 intents) | 13.8 ms | 16.2 ms |
-| Query, no match (10 000 intents) | 31.0 ms | 33.4 ms |
-
-Matched queries short-circuit at 0.95 confidence, so they scan only a fraction of the intent list.
-No-match queries must exhaust every intent. Above ~1 000 intents, a pre-filter (BM25 or token-set) would help.
-
-### Fuzzy vs non-fuzzy (20 intents)
-
-| Query type | `fuzz=False` | `fuzz=True` | Overhead |
-|---|---|---|---|
-| Exact match | 0.57 ms | 2.9 ms | ~5× |
-| Entity match | 0.46 ms | 0.6 ms | ~1.3× |
-| Near miss | 0.42 ms | 8.3 ms | ~20× |
-| No match | 0.42 ms | 0.8 ms | ~2× |
-
-Fuzz variants are pre-computed at registration time. Two runtime gates keep per-query work low:
-a **word-count filter** skips patterns whose length differs too much from the query, and a
-**token-overlap filter** skips patterns that share no literal words with the query at all.
-Entity matches and no-match cases benefit most. Near-miss queries (partial word overlap) still
-pay the full similarity cost. Prefer `fuzz=False` (the default) for production deployments.
-
-## OVOS plugin
-
-Padacioso ships as an OVOS pipeline plugin (`ovos-padacioso-pipeline-plugin`) and is a drop-in replacement for Padatious when loaded via the plugin manager.
+The settings of the plugin, with their default values:
 
 ```json
-// ~/.config/mycroft/mycroft.conf
 {
   "intents": {
-    "pipeline": [
-      "ovos-padacioso-pipeline-plugin-high",
-      "ovos-padacioso-pipeline-plugin-medium",
-      "ovos-padacioso-pipeline-plugin-low"
-    ]
+    "ovos-padacioso-pipeline-plugin": {
+      "conf_high": 0.95,
+      "conf_med": 0.8,
+      "conf_low": 0.5,
+      "fuzz": false
+    }
   }
 }
 ```
 
-## Related projects
+| Key | Default | Effect |
+| :--- | :--- | :--- |
+| `conf_high` | `0.95` | The high stage takes a match with a confidence above this value. |
+| `conf_med` | `0.8` | The medium stage takes a match with a confidence above this value. |
+| `conf_low` | `0.5` | The low stage takes a match with a confidence above this value. |
+| `fuzz` | unset (off) | Turns on [fuzzy matching](docs/matching.md#fuzzy-matching). |
+| `workers` | `4` | The plugin reads this value and does not use it. |
 
-- [ovos-padatious-pipeline-plugin](https://github.com/OpenVoiceOS/ovos-padatious-pipeline-plugin): the neural-network intent parser that Padacioso can replace
-- [Padaos](https://github.com/MycroftAI/padaos): the regex intent parser that inspired Padacioso
-- [simplematch](https://github.com/tfeldmann/simplematch): the pattern-matching library Padacioso builds on
+## Documentation
+
+| Page | What you get there |
+| :--- | :--- |
+| [Templates](docs/templates.md) | the template syntax, entities, and the expansion limit |
+| [Matching](docs/matching.md) | the confidence rules, the order of templates, and fuzzy matching |
+| [Python API](docs/python-api.md) | the methods of `IntentContainer`, keywords, and context |
+| [Pipeline plugin](docs/pipeline.md) | languages, session rules, context slots, and typed slots |
+| [Bus messages](docs/bus-messages.md) | the messages that the plugin reads and their fields |
+| [Prerelease quirks](docs/prerelease-quirks.md) | how 2.x differs from the stable release 1.0.0 |
+| [OpenVoiceOS technical manual: Padacioso](https://openvoiceos.github.io/beta-technical-manual/padacioso/) | padacioso in the OpenVoiceOS intent system |
+
+## Credits
+
+[Padaos](https://github.com/MycroftAI/padaos) inspired padacioso. [simplematch](https://github.com/tfeldmann/simplematch) does the pattern matching.
 
 ## License
 
-Apache 2.0
+[Apache License 2.0](LICENSE.md)
