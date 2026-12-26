@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.5a3](https://github.com/OpenVoiceOS/padacioso/tree/2.5.5a3) (2026-12-26)
+
+[Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/2.5.5a2...2.5.5a3)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#140](https://github.com/OpenVoiceOS/padacioso/pull/140) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [2.5.5a2](https://github.com/OpenVoiceOS/padacioso/tree/2.5.5a2) (2026-12-23)
 
 [Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/2.5.5a1...2.5.5a2)
@@ -373,17 +381,9 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/0.2.4...1.0.0a1)
 
-**Breaking changes:**
-
-- feat!:pipeline factory [\#29](https://github.com/OpenVoiceOS/padacioso/pull/29) ([JarbasAl](https://github.com/JarbasAl))
-
 ## [0.2.4](https://github.com/OpenVoiceOS/padacioso/tree/0.2.4) (2024-10-16)
 
 [Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/0.2.4a1...0.2.4)
-
-**Merged pull requests:**
-
-- Release 0.2.4a1 [\#28](https://github.com/OpenVoiceOS/padacioso/pull/28) ([github-actions[bot]](https://github.com/apps/github-actions))
 
 ## [0.2.4a1](https://github.com/OpenVoiceOS/padacioso/tree/0.2.4a1) (2024-10-16)
 
