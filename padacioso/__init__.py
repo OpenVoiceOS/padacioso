@@ -5,7 +5,7 @@ from typing import Dict, List, Iterator, Optional, Tuple
 
 import simplematch
 
-from ovos_spec_tools import expand, normalize_for_match
+from ovos_spec_tools import expand, normalize_for_match, split_unspaced
 
 
 @lru_cache(maxsize=None)
@@ -568,12 +568,15 @@ class IntentContainer:
     def _filter(self, query: str):
         # filter intents based on context/excluded keywords
         excluded_intents = []
+        # Split only for keyword matching. Template and slot spans stay intact.
+        query = f" {split_unspaced(query)} "
         query_words = set(query.split())
 
         def _kw_hit(kw):
             if ' ' not in kw:
                 return kw in query_words
-            return bool(re.search(r'\b' + re.escape(kw) + r'\b', query))
+            # A phrase can end in a combining mark, e.g. a Thai vowel.
+            return f" {kw} " in query
 
         for intent_name, samples in self.excluded_keywords.items():
             if any(_kw_hit(s) for s in samples):
@@ -917,14 +920,14 @@ class IntentContainer:
         return match
 
     def exclude_keywords(self, intent_name, samples):
-        folded = [kw for kw in map(_normalize, samples) if kw]
+        folded = [split_unspaced(kw) for kw in map(_normalize, samples) if kw]
         self.excluded_keywords.setdefault(intent_name, []).extend(folded)
         self._cache_dirty = True  # Mark cache as needing rebuild
 
     def require_keywords(self, intent_name, samples):
         # an intent with no keyword left after folding has no requirement,
         # so an empty set must not be stored: it would reject every query
-        folded = [kw for kw in map(_normalize, samples) if kw]
+        folded = [split_unspaced(kw) for kw in map(_normalize, samples) if kw]
         if folded:
             self.required_keywords.setdefault(intent_name, []).extend(folded)
         self._cache_dirty = True  # Mark cache as needing rebuild
