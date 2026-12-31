@@ -99,7 +99,6 @@ The settings of the plugin, with their default values:
 | [Python API](docs/python-api.md) | the methods of `IntentContainer`, keywords, and context |
 | [Pipeline plugin](docs/pipeline.md) | languages, session rules, context slots, and typed slots |
 | [Bus messages](docs/bus-messages.md) | the messages that the plugin reads and their fields |
-| [Prerelease quirks](docs/prerelease-quirks.md) | how 2.x differs from the stable release 1.0.0 |
 | [OpenVoiceOS technical manual: Padacioso](https://openvoiceos.github.io/beta-technical-manual/padacioso/) | padacioso in the OpenVoiceOS intent system |
 
 ## Credits

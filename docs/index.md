@@ -20,4 +20,3 @@ The install command and the first example are in the [README](../README.md).
 | [Python API](python-api.md) | the methods of `IntentContainer`, keywords, and context |
 | [Pipeline plugin](pipeline.md) | languages, session rules, context slots, and typed slots |
 | [Bus messages](bus-messages.md) | the messages that the plugin reads and their fields |
-| [Prerelease quirks](prerelease-quirks.md) | how 2.x differs from the stable release 1.0.0 |
