@@ -61,4 +61,4 @@ The lines of a registration follow these rules:
 - The plugin does not check `required_slots` or reserved intent names (issue [#100](https://github.com/OpenVoiceOS/padacioso/issues/100)).
 
 ---
-[← Prev](pipeline.md) · [Home](index.md) · [Next →](prerelease-quirks.md)
+[← Prev](pipeline.md) · [Home](index.md)

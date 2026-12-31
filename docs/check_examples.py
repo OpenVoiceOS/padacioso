@@ -155,9 +155,6 @@ def check_numbers():
     for page, phrase in (("docs/templates.md", f"which is {limit}."),
                          ("docs/matching.md",
                           f"{loose}, plus {slot} when the variant has a slot, plus {char} "),
-                         ("docs/prerelease-quirks.md", f"{limit} by default"),
-                         ("docs/prerelease-quirks.md",
-                          f"from {base} to {float(base) + float(scale):.2f}"),
                          ("docs/pipeline.md", f"of {words} words or more")):
         if phrase not in read(page):
             ERRORS.append(f"{page}: missing {phrase!r}")
