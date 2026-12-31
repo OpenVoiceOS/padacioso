@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.5.5a4](https://github.com/OpenVoiceOS/padacioso/tree/2.5.5a4) (2026-12-31)
+
+[Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/2.5.5a3...2.5.5a4)
+
+**Merged pull requests:**
+
+- docs: remove the prerelease quirks page [\#144](https://github.com/OpenVoiceOS/padacioso/pull/144) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- fix: match required and excluded keywords in unspaced scripts [\#142](https://github.com/OpenVoiceOS/padacioso/pull/142) ([QNcm7Qef8A](https://github.com/QNcm7Qef8A))
+
 ## [2.5.5a3](https://github.com/OpenVoiceOS/padacioso/tree/2.5.5a3) (2026-12-26)
 
 [Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/2.5.5a2...2.5.5a3)
@@ -365,17 +374,9 @@
 
 [Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/1.0.0...1.0.1a1)
 
-**Merged pull requests:**
-
-- Update ovos-plugin-manager requirement from \<1.0.0,\>=0.5.0 to \>=0.5.0,\<2.0.0 [\#31](https://github.com/OpenVoiceOS/padacioso/pull/31) ([dependabot[bot]](https://github.com/apps/dependabot))
-
 ## [1.0.0](https://github.com/OpenVoiceOS/padacioso/tree/1.0.0) (2024-10-16)
 
 [Full Changelog](https://github.com/OpenVoiceOS/padacioso/compare/1.0.0a1...1.0.0)
-
-**Merged pull requests:**
-
-- Release 1.0.0a1 [\#30](https://github.com/OpenVoiceOS/padacioso/pull/30) ([github-actions[bot]](https://github.com/apps/github-actions))
 
 ## [1.0.0a1](https://github.com/OpenVoiceOS/padacioso/tree/1.0.0a1) (2024-10-16)
 
